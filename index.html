@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>단일 행성 현실형 시뮬레이터</title>
+<style>
+  :root{
+    --bg:#07111f;
+    --panel:#0f1c2f;
+    --panel2:#13253d;
+    --line:#27415f;
+    --text:#e9f3ff;
+    --muted:#9ab3cf;
+    --accent:#6fb7ff;
+    --accent2:#87ffd5;
+    --warn:#ffd37a;
+  }
+
+  * { box-sizing: border-box; }
+  body{
+    margin:0;
+    font-family: "Segoe UI", "Pretendard", sans-serif;
+    color:var(--text);
+    background: radial-gradient(circle at 20% 10%, #10284a 0%, #07111f 45%, #040913 100%);
+    overflow:hidden;
+  }
+
+  .app{
+    display:grid;
+    grid-template-columns: 1fr 360px;
+    height:100vh;
+    width:100vw;
+  }
+
+  .canvas-wrap{
+    position:relative;
+    min-width:0;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(55,110,170,0.10) 0%, rgba(0,0,0,0) 45%),
+      linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0));
+  }
+
+  canvas{
+    display:block;
+    width:100%;
+    height:100%;
+    cursor:pointer;
+  }
+
+  .statusbar{
+    position:absolute;
+    left:16px;
+    right:16px;
+    bottom:14px;
+    background:rgba(9,18,32,0.65);
+    border:1px solid rgba(130,180,255,0.18);
+    color:#d9ebff;
+    padding:10px 14px;
+    border-radius:12px;
+    font-size:13px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+  }
+
+  .panel{
+    background:linear-gradient(180deg, var(--panel), #0b1628);
+    border-left:1px solid rgba(160,200,255,0.10);
+    padding:18px;
+    overflow:auto;
+  }
+
+  .title{
+    font-size:1.15rem;
+    font-weight:700;
+    margin-bottom:6px;
+    color:#dff1ff;
+    letter-spacing:-0.02em;
+  }
+
+  .subtitle{
+    color:var(--muted);
+    font-size:0.88rem;
+    margin-bottom:18px;
+    line-height:1.5;
+  }
+
+  .section{
+    background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.015));
+    border:1px solid rgba(130,180,255,0.12);
+    border-radius:16px;
+    padding:14px;
+    margin-bottom:14px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
+  }
+
+  .section h3{
+    margin:0 0 12px 0;
+    font-size:0.95rem;
+    color:#d5ebff;
+  }
+
+  .row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin:10px 0;
+  }
+
+  .row label{
+    width:110px;
+    flex:0 0 110px;
+    font-size:0.86rem;
+    color:#c8def6;
+  }
+
+  .row .value{
+    min-width:72px;
+    text-align:right;
+    color:#93cbff;
+    font-size:0.84rem;
+  }
+
+  select, input[type="range"], button{
+    width:100%;
+  }
+
+  select{
+    background:var(--panel2);
+    color:var(--text);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:10px 12px;
+    outline:none;
+  }
+
+  input[type="range"]{
+    accent-color: var(--accent);
+  }
+
+  .btns{
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+    gap:10px;
+    margin-top:8px;
+  }
+
+  button{
+    border:1px solid rgba(120,180,255,0.18);
+    background:linear-gradient(180deg, #173152, #10233d);
+    color:#e9f5ff;
+    padding:11px 12px;
+    border-radius:12px;
+    cursor:pointer;
+    font-weight:600;
+    transition:0.18s ease;
+  }
+
+  button:hover{
+    transform:translateY(-1px);
+    box-shadow:0 8px 18px rgba(0,0,0,0.18);
+  }
+
+  .checks{
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+    gap:8px 12px;
+  }
+
+  .checks label{
+    width:auto;
+    flex:none;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:0.85rem;
+    color:#c7dff8;
+  }
+
+  .planet-item{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:12px;
+    border-radius:12px;
+    background:rgba(255,255,255,0.03);
+    border:1px solid rgba(130,180,255,0.10);
+  }
+
+  .planet-dot{
+    width:14px;
+    height:14px;
+    border-radius:50%;
+    background:linear-gradient(135deg, #85d4ff, #397de8);
+    box-shadow: 0 0 14px rgba(100,180,255,0.45);
+    flex:0 0 auto;
+  }
+
+  .info{
+    line-height:1.72;
+    font-size:0.88rem;
+    color:#d7ebff;
+  }
+
+  .info span{
+    color:#9fc0e6;
+  }
+
+  .hint{
+    color:#91aeca;
+    font-size:0.82rem;
+    line-height:1.6;
+    margin-top:8px;
+  }
+
+  .badge{
+    display:inline-block;
+    padding:4px 8px;
+    border-radius:999px;
+    font-size:0.76rem;
+    background:rgba(111,183,255,0.14);
+    border:1px solid rgba(111,183,255,0.20);
+    color:#bfe1ff;
+    margin-left:6px;
+  }
+
+  .small{
+    font-size:0.8rem;
+    color:var(--muted);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="canvas-wrap">
+    <canvas id="space"></canvas>
+    <div class="statusbar" id="statusbar">초기화 중...</div>
+  </div>
+
+  <aside class="panel">
+    <div class="title">단일 행성 현실형 시뮬레이터</div>
+    <div class="subtitle">
+      하나의 지구형 행성이 항성을 공전합니다.
+      단순 원운동이 아니라 <b>타원 궤도</b>, <b>공전주기 변화</b>,
+      <b>광도 기반 온도 추정</b>을 반영했습니다.
+    </div>
+
+    <div class="section">
+      <h3>항성 설정</h3>
+
+      <div class="row">
+        <label for="starType">항성 종류</label>
+        <select id="starType">
+          <option value="M">M형 적색왜성</option>
+          <option value="K">K형 주황왜성</option>
+          <option value="G" selected>G형 황색왜성</option>
+          <option value="F">F형 황백색왜성</option>
+          <option value="A">A형 백색별</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <label for="starMass">항성 질량</label>
+        <input type="range" id="starMass" min="0.3" max="2.2" step="0.01" value="1.00">
+        <div class="value" id="starMassVal">1.00 M☉</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>행성 설정 <span class="badge">1개 고정</span></h3>
+
+      <div class="planet-item" id="planetList">
+        <div class="planet-dot"></div>
+        <span>P1 — 지구형 행성</span>
+        <span style="margin-left:auto;color:#8fb6dd;font-size:0.78rem">Gaia</span>
+      </div>
+
+      <div class="row" style="margin-top:14px">
+        <label for="orbitAU">궤도 반경</label>
+        <input type="range" id="orbitAU" min="0.35" max="3.20" step="0.01" value="1.00">
+        <div class="value" id="orbitAUVal">1.00 AU</div>
+      </div>
+
+      <div class="row">
+        <label for="pEcc">이심률</label>
+        <input type="range" id="pEcc" min="0" max="0.35" step="0.0001" value="0.0167">
+        <div class="value" id="pEccVal">0.0167</div>
+      </div>
+
+      <div class="row">
+        <label for="pAlbedo">알베도</label>
+        <input type="range" id="pAlbedo" min="0.05" max="0.80" step="0.01" value="0.30">
+        <div class="value" id="pAlbedoVal">0.30</div>
+      </div>
+
+      <div class="row">
+        <label for="greenhouse">온실효과</label>
+        <input type="range" id="greenhouse" min="0" max="90" step="1" value="33">
+        <div class="value" id="greenhouseVal">+33 K</div>
+      </div>
+
+      <div class="hint">
+        궤도 반경은 장반경 기준이며, 이심률이 커질수록 근일점과 원일점 차이가 커집니다.
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>시뮬레이션</h3>
+
+      <div class="row">
+        <label for="simSpeed">시간 배속</label>
+        <input type="range" id="simSpeed" min="0.2" max="10" step="0.1" value="1.0">
+        <div class="value" id="simSpeedVal">×1.0</div>
+      </div>
+
+      <div class="checks">
+        <label><input type="checkbox" id="showOrbit" checked> 궤도 표시</label>
+        <label><input type="checkbox" id="showHz" checked> 거주가능구역</label>
+        <label><input type="checkbox" id="showBary" checked> 질량중심</label>
+        <label><input type="checkbox" id="showLabel" checked> 라벨 표시</label>
+      </div>
+
+      <div class="btns">
+        <button id="btnPlay">⏸ 일시정지</button>
+        <button id="btnReset">↺ 초기화</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>상세 정보</h3>
+      <div class="info" id="infoCard">계산 중...</div>
+    </div>
+
+    <div class="small">
+      참고: 이 시뮬레이터는 교육용 근사 모델입니다. 실제 천체물리 값을 완벽 재현하는 수준은 아니지만,
+      일반적인 감상/학습용으로는 꽤 현실적으로 보이도록 조정되어 있습니다.
+    </div>
+  </aside>
+</div>
+
+<script>
+const canvas = document.getElementById('space');
+const ctx = canvas.getContext('2d');
+
+const TAU = Math.PI * 2;
+const STAR_PX = 26;
+const AU_PX = 160;
+
+let cw = 0;
+let ch = 0;
+let running = true;
+let simTime = 0; // years
+let speedMul = 1.0;
+let last = 0;
+let starType = 'G';
+let starMass = 1.0;
+let starsBg = [];
+let planet = null;
+
+const STAR_TYPES = {
+  M: { label: 'M형 적색왜성', color: '#ff825f', glow: 'rgba(255,120,80,0.35)', lumBase: 0.08, temp: '저온' },
+  K: { label: 'K형 주황왜성', color: '#ffb15a', glow: 'rgba(255,170,90,0.35)', lumBase: 0.42, temp: '비교적 온화' },
+  G: { label: 'G형 황색왜성', color: '#ffd36f', glow: 'rgba(255,214,100,0.36)', lumBase: 1.00, temp: '태양 유사' },
+  F: { label: 'F형 황백색왜성', color: '#fff1b8', glow: 'rgba(255,244,170,0.35)', lumBase: 2.6, temp: '밝고 뜨거움' },
+  A: { label: 'A형 백색별', color: '#d9ecff', glow: 'rgba(200,225,255,0.38)', lumBase: 8.0, temp: '매우 뜨거움' }
+};
+
+function resizeCanvas() {
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  const rect = canvas.getBoundingClientRect();
+  cw = Math.floor(rect.width);
+  ch = Math.floor(rect.height);
+  canvas.width = Math.floor(cw * dpr);
+  canvas.height = Math.floor(ch * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  createBackgroundStars();
+}
+window.addEventListener('resize', resizeCanvas);
+
+function createBackgroundStars() {
+  starsBg = [];
+  const count = Math.floor((cw * ch) / 9000);
+  for (let i = 0; i < count; i++) {
+    starsBg.push({
+      x: Math.random() * cw,
+      y: Math.random() * ch,
+      r: Math.random() * 1.8 + 0.4,
+      a: Math.random() * 0.7 + 0.15,
+      s: Math.random() * 2 + 0.2
+    });
+  }
+}
+
+function getCenter() {
+  return { x: cw / 2, y: ch / 2 };
+}
+
+function getStarProfile() {
+  const base = STAR_TYPES[starType] || STAR_TYPES.G;
+  const lum = Math.max(0.01, (base.lumBase || 1) * Math.pow(starMass, 3.5));
+
+  const hzInAU = Math.sqrt(lum / 1.1);
+  const hzOutAU = Math.sqrt(lum / 0.53);
+
+  return {
+    ...base,
+    mass: starMass,
+    lum,
+    hzInAU,
+    hzOutAU,
+    hzInPx: hzInAU * AU_PX,
+    hzOutPx: hzOutAU * AU_PX
+  };
+}
+
+function solveKepler(M, e) {
+  let E = M;
+  for (let i = 0; i < 9; i++) {
+    E = E - (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  }
+  return E;
+}
+
+class Planet {
+  constructor(opts = {}) {
+    Object.assign(this, {
+      id: 1,
+      name: 'Gaia',
+      type: 'earthlike',
+
+      orbitAU: 1.0,
+      ecc: 0.0167,
+      argPeri: 102.9372 * Math.PI / 180,
+
+      size: 10,
+      mass: 1.0,
+      albedo: 0.30,
+      greenhouse: 33,
+      tiltDeg: 23.44,
+      rotationPeriodDay: 0.997,
+      meanAnomaly: 0,
+      trail: []
+    }, opts);
+
+    this.recalcFromStar();
+  }
+
+  recalcFromStar() {
+    this.aAU = this.orbitAU;
+    this.orbit = this.aAU * AU_PX;
+    this.periodYears = Math.sqrt((this.aAU ** 3) / starMass);
+    this.periodDays = this.periodYears * 365.256;
+  }
+
+  update(dt) {
+    const simYearsDelta = dt * speedMul * 0.00002;
+    this.meanAnomaly += TAU * (simYearsDelta / this.periodYears);
+    this.meanAnomaly %= TAU;
+
+    const pos = this.getPos();
+    this.trail.push({ x: pos.x, y: pos.y });
+    if (this.trail.length > 1400) this.trail.shift();
+  }
+
+  getEccentricAnomaly() {
+    return solveKepler(this.meanAnomaly, this.ecc);
+  }
+
+  getTrueAnomaly() {
+    const E = this.getEccentricAnomaly();
+    const e = this.ecc;
+    return 2 * Math.atan2(
+      Math.sqrt(1 + e) * Math.sin(E / 2),
+      Math.sqrt(1 - e) * Math.cos(E / 2)
+    );
+  }
+
+  getCurrentDistanceAU() {
+    const E = this.getEccentricAnomaly();
+    return this.aAU * (1 - this.ecc * Math.cos(E));
+  }
+
+  getOrbitalSpeedKms() {
+    const r = this.getCurrentDistanceAU();
+    return 29.78 * Math.sqrt(starMass * (2 / r - 1 / this.aAU));
+  }
+
+  getSeasonLabel() {
+    const v = this.getTrueAnomaly();
+    const deg = ((v * 180 / Math.PI) % 360 + 360) % 360;
+    if (deg < 90) return '북반구 기준 봄';
+    if (deg < 180) return '북반구 기준 여름';
+    if (deg < 270) return '북반구 기준 가을';
+    return '북반구 기준 겨울';
+  }
+
+  getPos() {
+    const E = this.getEccentricAnomaly();
+    const x = this.orbit * (Math.cos(E) - this.ecc);
+    const y = this.orbit * Math.sqrt(1 - this.ecc ** 2) * Math.sin(E);
+
+    const cw2 = Math.cos(this.argPeri);
+    const sw2 = Math.sin(this.argPeri);
+
+    const rx = x * cw2 - y * sw2;
+    const ry = x * sw2 + y * cw2;
+
+    const c = getCenter();
+    return {
+      x: c.x + rx,
+      y: c.y + ry * 0.92
+    };
+  }
+}
+
+function buildDefaultSystem() {
+  starType = 'G';
+  starMass = 1.0;
+  running = true;
+  simTime = 0;
+  speedMul = 1.0;
+
+  planet = new Planet({
+    orbitAU: 1.00,
+    ecc: 0.0167,
+    albedo: 0.30,
+    greenhouse: 33
+  });
+
+  document.getElementById('starType').value = 'G';
+  document.getElementById('starMass').value = '1.00';
+  document.getElementById('starMassVal').textContent = '1.00 M☉';
+
+  document.getElementById('orbitAU').value = '1.00';
+  document.getElementById('orbitAUVal').textContent = '1.00 AU';
+
+  document.getElementById('pEcc').value = '0.0167';
+  document.getElementById('pEccVal').textContent = '0.0167';
+
+  document.getElementById('pAlbedo').value = '0.30';
+  document.getElementById('pAlbedoVal').textContent = '0.30';
+
+  document.getElementById('greenhouse').value = '33';
+  document.getElementById('greenhouseVal').textContent = '+33 K';
+
+  document.getElementById('simSpeed').value = '1.0';
+  document.getElementById('simSpeedVal').textContent = '×1.0';
+
+  document.getElementById('showOrbit').checked = true;
+  document.getElementById('showHz').checked = true;
+  document.getElementById('showBary').checked = true;
+  document.getElementById('showLabel').checked = true;
+
+  document.getElementById('btnPlay').textContent = '⏸ 일시정지';
+
+  updatePlanetList();
+  updateInfoCard();
+}
+
+function updatePlanetList() {
+  const list = document.getElementById('planetList');
+  list.innerHTML = `
+    <div class="planet-dot"></div>
+    <span>P1 — 지구형 행성</span>
+    <span style="margin-left:auto;color:#8fb6dd;font-size:0.78rem">
+      e:${planet.ecc.toFixed(4)}
+    </span>
+  `;
+}
+
+function drawBackground(ts) {
+  ctx.clearRect(0, 0, cw, ch);
+
+  const grad = ctx.createRadialGradient(cw * 0.5, ch * 0.48, 30, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.75);
+  grad.addColorStop(0, 'rgba(35,70,120,0.10)');
+  grad.addColorStop(0.4, 'rgba(10,22,40,0.04)');
+  grad.addColorStop(1, 'rgba(3,8,18,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, cw, ch);
+
+  for (const s of starsBg) {
+    const tw = 0.65 + 0.35 * Math.sin(ts * 0.001 * s.s + s.x);
+    ctx.globalAlpha = s.a * tw;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, TAU);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawZones() {
+  const st = getStarProfile();
+  const c = getCenter();
+
+  const ring = ctx.createRadialGradient(c.x, c.y, st.hzInPx, c.x, c.y, st.hzOutPx);
+  ring.addColorStop(0, 'rgba(120,255,180,0.00)');
+  ring.addColorStop(0.1, 'rgba(120,255,180,0.08)');
+  ring.addColorStop(0.7, 'rgba(120,255,180,0.12)');
+  ring.addColorStop(1, 'rgba(120,255,180,0.00)');
+
+  ctx.fillStyle = ring;
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, st.hzOutPx, 0, TAU);
+  ctx.arc(c.x, c.y, st.hzInPx, 0, TAU, true);
+  ctx.fill('evenodd');
+
+  ctx.strokeStyle = 'rgba(120,255,180,0.20)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, st.hzInPx, 0, TAU);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, st.hzOutPx, 0, TAU);
+  ctx.stroke();
+}
+
+function drawOrbit() {
+  const c = getCenter();
+  const a = planet.orbit;
+  const b = a * Math.sqrt(1 - planet.ecc ** 2);
+
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.rotate(planet.argPeri);
+  ctx.scale(1, 0.92);
+
+  ctx.strokeStyle = 'rgba(130,170,220,0.35)';
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([5, 5]);
+
+  ctx.beginPath();
+  ctx.ellipse(-a * planet.ecc, 0, a, b, 0, 0, TAU);
+  ctx.stroke();
+
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+function drawPlanetTrail() {
+  if (planet.trail.length < 2) return;
+
+  ctx.save();
+  for (let i = 1; i < planet.trail.length; i++) {
+    const a = planet.trail[i - 1];
+    const b = planet.trail[i];
+    const alpha = i / planet.trail.length * 0.45;
+
+    ctx.strokeStyle = `rgba(130,200,255,${alpha})`;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawBarycenter() {
+  if (!document.getElementById('showBary').checked) return;
+
+  const c = getCenter();
+  const d = planet.getCurrentDistanceAU() * AU_PX;
+  const starMassEarth = starMass * 332946;
+  const offset = d * (planet.mass / (planet.mass + starMassEarth));
+
+  const angle = planet.getTrueAnomaly() + planet.argPeri;
+  const bx = c.x + Math.cos(angle + Math.PI) * offset;
+  const by = c.y + Math.sin(angle + Math.PI) * offset * 0.92;
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(bx - 5, by);
+  ctx.lineTo(bx + 5, by);
+  ctx.moveTo(bx, by - 5);
+  ctx.lineTo(bx, by + 5);
+  ctx.stroke();
+}
+
+function drawStar(ts) {
+  const st = getStarProfile();
+  const c = getCenter();
+  const pulse = 1 + Math.sin(ts * 0.002) * 0.04;
+  const r = STAR_PX * (0.82 + Math.min(1.2, starMass * 0.20)) * pulse;
+
+  const glow = ctx.createRadialGradient(c.x, c.y, r * 0.2, c.x, c.y, r * 4.2);
+  glow.addColorStop(0, st.glow);
+  glow.addColorStop(0.25, st.glow);
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, r * 4.2, 0, TAU);
+  ctx.fill();
+
+  const body = ctx.createRadialGradient(c.x - r * 0.25, c.y - r * 0.25, r * 0.2, c.x, c.y, r);
+  body.addColorStop(0, '#ffffff');
+  body.addColorStop(0.3, '#fff7cf');
+  body.addColorStop(0.72, st.color);
+  body.addColorStop(1, '#d98e34');
+
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, r, 0, TAU);
+  ctx.fill();
+}
+
+function drawPlanet() {
+  const pos = planet.getPos();
+  const r = planet.size;
+  const c = getCenter();
+
+  const dx = c.x - pos.x;
+  const dy = c.y - pos.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const lx = dx / len;
+  const ly = dy / len;
+
+  ctx.save();
+
+  const halo = ctx.createRadialGradient(pos.x, pos.y, r * 0.8, pos.x, pos.y, r * 2.1);
+  halo.addColorStop(0, 'rgba(110,190,255,0.20)');
+  halo.addColorStop(1, 'rgba(110,190,255,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(pos.x, pos.y, r * 2.1, 0, TAU);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(pos.x, pos.y, r, 0, TAU);
+  ctx.clip();
+
+  const ocean = ctx.createRadialGradient(
+    pos.x - lx * r * 0.45,
+    pos.y - ly * r * 0.45,
+    r * 0.16,
+    pos.x,
+    pos.y,
+    r
+  );
+  ocean.addColorStop(0, '#9be8ff');
+  ocean.addColorStop(0.45, '#4098ff');
+  ocean.addColorStop(1, '#163869');
+  ctx.fillStyle = ocean;
+  ctx.fillRect(pos.x - r, pos.y - r, r * 2, r * 2);
+
+  ctx.fillStyle = 'rgba(95, 172, 100, 0.98)';
+  ctx.beginPath();
+  ctx.ellipse(pos.x - r * 0.12, pos.y - r * 0.08, r * 0.42, r * 0.22, -0.45, 0, TAU);
+  ctx.ellipse(pos.x + r * 0.18, pos.y + r * 0.13, r * 0.24, r * 0.16, 0.8, 0, TAU);
+  ctx.ellipse(pos.x + r * 0.03, pos.y - r * 0.30, r * 0.18, r * 0.09, 0.18, 0, TAU);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+  ctx.lineWidth = 1.1;
+  for (let k = -1; k <= 1; k++) {
+    ctx.beginPath();
+    ctx.ellipse(pos.x, pos.y + k * r * 0.22, r * 0.72, r * 0.13, 0.12, 0, TAU);
+    ctx.stroke();
+  }
+
+  const shade = ctx.createLinearGradient(
+    pos.x - lx * r,
+    pos.y - ly * r,
+    pos.x + lx * r,
+    pos.y + ly * r
+  );
+  shade.addColorStop(0, 'rgba(255,255,255,0.25)');
+  shade.addColorStop(0.45, 'rgba(255,255,255,0.04)');
+  shade.addColorStop(0.55, 'rgba(0,0,0,0.14)');
+  shade.addColorStop(1, 'rgba(0,0,0,0.52)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(pos.x - r, pos.y - r, r * 2, r * 2);
+
+  ctx.restore();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.36)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(pos.x, pos.y, r, 0, TAU);
+  ctx.stroke();
+
+  if (document.getElementById('showLabel').checked) {
+    ctx.fillStyle = '#d9efff';
+    ctx.font = '12px Segoe UI';
+    ctx.textAlign = 'center';
+    ctx.fillText('P1  Earth-like', pos.x, pos.y - r - 10);
+  }
+}
+
+function getEnvLabel(T) {
+  if (T < 180) return '🧊 전지구적 결빙 가능성이 큰 환경';
+  if (T < 240) return '❄️ 차갑고 건조한 냉각 환경';
+  if (T < 320) return '🌍 액체 물 유지 가능성이 있는 온난 환경';
+  if (T < 370) return '🌡️ 다소 더운 온실 경향 환경';
+  if (T < 500) return '🔥 강한 온실효과의 고온 환경';
+  return '☀️ 생명체가 버티기 어려운 극고온 환경';
+}
+
+function updateInfoCard() {
+  const st = getStarProfile();
+
+  const aAU = planet.aAU;
+  const peri = aAU * (1 - planet.ecc);
+  const apo = aAU * (1 + planet.ecc);
+  const distNow = planet.getCurrentDistanceAU();
+  const speedNow = planet.getOrbitalSpeedKms();
+
+  const hz = !(apo < st.hzInAU || peri > st.hzOutAU);
+
+  const eqTemp =
+    255 *
+    Math.pow(st.lum / (distNow * distNow), 0.25) *
+    Math.pow((1 - planet.albedo) / 0.7, 0.25);
+
+  const surfTemp = Math.round(eqTemp + planet.greenhouse);
+
+  const info = document.getElementById('infoCard');
+  info.innerHTML = `
+    <b style="color:#7fc0ff">P1 — 지구형 행성 Gaia</b><br>
+    <span>항성 종류:</span> ${st.label}<br>
+    <span>항성 광도:</span> ${st.lum.toFixed(2)} L☉<br>
+    <span>현재 항성과의 거리:</span> ${distNow.toFixed(3)} AU<br>
+    <span>궤도 장반경:</span> ${aAU.toFixed(3)} AU<br>
+    <span>이심률:</span> ${planet.ecc.toFixed(4)}<br>
+    <span>근일점:</span> ${peri.toFixed(3)} AU<br>
+    <span>원일점:</span> ${apo.toFixed(3)} AU<br>
+    <span>공전주기:</span> ${planet.periodDays.toFixed(2)} 일<br>
+    <span>현재 공전속도:</span> ${speedNow.toFixed(2)} km/s<br>
+    <span>알베도:</span> ${planet.albedo.toFixed(2)}<br>
+    <span>온실효과 보정:</span> +${planet.greenhouse} K<br>
+    <span>평형온도:</span> ${Math.round(eqTemp)} K<br>
+    <span>추정 표면온도:</span> ${surfTemp} K<br>
+    <span>자전축 기울기:</span> ${planet.tiltDeg.toFixed(2)}°<br>
+    <span>현재 계절:</span> ${planet.getSeasonLabel()}<br>
+    <span>거주가능구역:</span> ${st.hzInAU.toFixed(2)} ~ ${st.hzOutAU.toFixed(2)} AU<br>
+    <span>거주가능구역 교차:</span> ${hz ? '✅ 포함' : '❌ 미포함'}<br>
+    <span>환경 추정:</span> ${getEnvLabel(surfTemp)}
+  `;
+}
+
+function rebuildSystem() {
+  planet.recalcFromStar();
+  planet.trail = [];
+  updatePlanetList();
+  updateInfoCard();
+}
+
+function bindSlider(id, valueId, formatter, onInput) {
+  const el = document.getElementById(id);
+  const val = document.getElementById(valueId);
+  el.addEventListener('input', () => {
+    const text = formatter ? formatter(el.value) : el.value;
+    val.textContent = text;
+    if (onInput) onInput(parseFloat(el.value));
+  });
+}
+
+bindSlider('simSpeed', 'simSpeedVal', v => '×' + parseFloat(v).toFixed(1), v => {
+  speedMul = v;
+});
+
+bindSlider('starMass', 'starMassVal', v => parseFloat(v).toFixed(2) + ' M☉', v => {
+  starMass = v;
+  rebuildSystem();
+});
+
+bindSlider('orbitAU', 'orbitAUVal', v => parseFloat(v).toFixed(2) + ' AU', v => {
+  planet.orbitAU = v;
+  rebuildSystem();
+});
+
+bindSlider('pEcc', 'pEccVal', v => parseFloat(v).toFixed(4), v => {
+  planet.ecc = v;
+  planet.trail = [];
+  updatePlanetList();
+  updateInfoCard();
+});
+
+bindSlider('pAlbedo', 'pAlbedoVal', v => parseFloat(v).toFixed(2), v => {
+  planet.albedo = v;
+  updateInfoCard();
+});
+
+bindSlider('greenhouse', 'greenhouseVal', v => '+' + parseInt(v, 10) + ' K', v => {
+  planet.greenhouse = v;
+  updateInfoCard();
+});
+
+document.getElementById('starType').addEventListener('change', e => {
+  starType = e.target.value;
+  rebuildSystem();
+});
+
+document.getElementById('btnPlay').addEventListener('click', () => {
+  running = !running;
+  document.getElementById('btnPlay').textContent = running ? '⏸ 일시정지' : '▶ 재생';
+});
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  buildDefaultSystem();
+});
+
+canvas.addEventListener('click', () => {
+  // 단일 행성 모드라 클릭 기능은 단순 정보 갱신 정도만 유지
+  updateInfoCard();
+});
+
+function loop(ts) {
+  const dt = Math.min(ts - last || 16, 50);
+  last = ts;
+
+  if (running) {
+    simTime += dt * speedMul * 0.00002;
+    planet.update(dt);
+  }
+
+  drawBackground(ts);
+
+  if (document.getElementById('showHz').checked) drawZones();
+  if (document.getElementById('showOrbit').checked) drawOrbit();
+
+  drawPlanetTrail();
+  drawBarycenter();
+  drawStar(ts);
+  drawPlanet();
+  updateInfoCard();
+
+  const st = getStarProfile();
+  document.getElementById('statusbar').textContent =
+    `행성 1개 | 항성: ${st.label} (질량 ${starMass.toFixed(2)} M☉) | 경과: ${simTime.toFixed(2)} yr | 현재 거리: ${planet.getCurrentDistanceAU().toFixed(3)} AU | 속도: ${planet.getOrbitalSpeedKms().toFixed(2)} km/s`;
+
+  requestAnimationFrame(loop);
+}
+
+resizeCanvas();
+buildDefaultSystem();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
